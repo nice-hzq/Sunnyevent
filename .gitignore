@@ -1,0 +1,17 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+
+# venv
+venv/
+.venv/
+
+# IDE
+.idea/
+# Data (raw recordings)
+Data/
+# 或者你只想忽略原始数据：
+# Data/Raw_data/
+# Data/Lower_Raw_data/
