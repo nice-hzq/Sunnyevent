@@ -19,6 +19,9 @@ coordinateType = 1
 # 工作模式
 WORK_MODE = "full_body"  # 默认你可以按需要改成 "full_body" 或 "upper_body"或"lower_body"
 
+ACC_UNIT = "g"
+G_CONST = 9.80665
+
 from queue import Queue
 # 队列大小定义
 _sensor_queue = Queue(maxsize=2000)

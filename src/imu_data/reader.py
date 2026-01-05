@@ -1,3 +1,6 @@
+import os
+import pandas as pd
+import numpy as np
 import json
 import warnings
 import matplotlib
@@ -203,10 +206,6 @@ def _infer_sensor_name_from_filename(filename: str):
     return stem
 
 
-import os
-import pandas as pd
-import numpy as np
-
 def load_calibrated_filtered_arrays(window_size: int = 5,
                                     columns: list = None,aliases=None,):
     """
@@ -365,8 +364,8 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
                                                                                                            "Mag_z"]
 
     # 加速度单位与重力常数（按你的数据改：'g' 或 'm/s^2'）
-    ACC_UNIT = "g"
-    G_CONST = 9.80665
+    ACC_UNIT = config.ACC_UNIT
+    G_CONST = config.G_CONST
 
     # 在线零偏估计的静止窗口（如果缺离线标定）
     # DEFAULT_STATIC_SLICE = slice(0, 1500)
@@ -437,7 +436,6 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
             else:
                 None
                 # print(f"[warn] 列缺失：{acc_cols}，跳过 {sensor_name} 加速度校准")
-
 
         # 3) Mag 软/硬铁
         if all(c in col_idx for c in mag_cols):
@@ -511,24 +509,21 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
 # print(a)
 # D:\sunnyou_event\gitee_project\全身关节项目调试工具\bin\Debug\data
 #
-H, T1, T12, L1, L2, L3, R1, R2, R3, S1, L4, L5, L6, R4, R5, R6 = load_calibrated_filtered_arrays()
+# H, T1, T12, L1, L2, L3, R1, R2, R3, S1, L4, L5, L6, R4, R5, R6 = load_calibrated_filtered_arrays()
+# # arr_S1, arr_R6, arr_L4, arr_L5, arr_R5, arr_L6, arr_R4 = Load_rawdata_csv()
+# # print(arr_R6)
+# #
+# fig, axes = plt.subplots(nrows=9, ncols=1, sharex=True, figsize=(10, 12))
 #
-#
-# arr_S1, arr_R6, arr_L4, arr_L5, arr_R5, arr_L6, arr_R4 = Load_rawdata_csv()
-# print(arr_R6)
-#
-fig, axes = plt.subplots(nrows=9, ncols=1, sharex=True, figsize=(10, 12))
-
-labels = [
-    "Acc_x", "Acc_y", "Acc_z",
-    "Gyr_x", "Gyr_y", "Gyr_z",
-    "Geo_x", "Geo_y", "Geo_z"
-]
-
-for i in range(9):
-    axes[i].plot(R6[:, i], label=labels[i])
-    axes[i].legend(loc="upper right")
-    axes[i].grid(True)
-fig.suptitle("Right", fontsize=16)
-plt.tight_layout()
-plt.show()
+# labels = [
+#     "Acc_x", "Acc_y", "Acc_z",
+#     "Gyr_x", "Gyr_y", "Gyr_z",
+#     "Geo_x", "Geo_y", "Geo_z"
+# ]
+# for i in range(9):
+#     axes[i].plot(R6[:, i], label=labels[i])
+#     axes[i].legend(loc="upper right")
+#     axes[i].grid(True)
+# fig.suptitle("Right", fontsize=16)
+# plt.tight_layout()
+# plt.show()
