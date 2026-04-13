@@ -162,22 +162,22 @@ def metrics_to_json(metrics):
 
 
 
-
-
-arr1, arr2, arr3 = load_calibrated_filtered_arrays(
-    window_size=5,
-    columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
-    aliases=["S1", "R6", "L6"]
-)
-
-res_gyro =  gait_to_hs_from_filtered_gyro_x(
-
-    left_gyr_x   = arr3[:, 3],   # 左脚 Gyr_x
-    right_gyr_x  = arr2[:, 3],   # 右脚 Gyr_x
-    fs=100,
-    input_unit='deg',
-    return_debug=True
-)
-
-metrics = compute_gait_metrics_json(res_gyro, fs=100)
-print(metrics_to_json(metrics))
+#
+#
+# arr1, arr2, arr3 = load_calibrated_filtered_arrays(
+#     window_size=5,
+#     columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
+#     aliases=["S1", "R6", "L6"]
+# )
+#
+# res_gyro =  gait_to_hs_from_filtered_gyro_x(
+#
+#     left_gyr_x   = arr3[:, 3],   # 左脚 Gyr_x
+#     right_gyr_x  = arr2[:, 3],   # 右脚 Gyr_x
+#     fs=100,
+#     input_unit='deg',
+#     return_debug=True
+# )
+#
+# metrics = compute_gait_metrics_json(res_gyro, fs=100)
+# print(metrics_to_json(metrics))

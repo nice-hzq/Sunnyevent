@@ -330,7 +330,7 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
     # third_level_dir = os.path.dirname(os.path.dirname(os.path.dirname(cur_dir)))
     second_level_dir = os.path.dirname(os.path.dirname(cur_dir))
 
-    data_root = os.path.join(second_level_dir,"Data","data", "5.25——8")
+    data_root = os.path.join(second_level_dir,"Data","data", "2026.4.13_walk_12")
     # D:\exercise\Sunny_Event\Data\data\2
 
     # data_root = config.originalDir

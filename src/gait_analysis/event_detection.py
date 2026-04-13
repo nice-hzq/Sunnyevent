@@ -940,32 +940,32 @@ res = gait_to_hs_from_filtered_gyro_x(
     input_unit='deg',
     return_debug=True
 )
-
-metrics = compute_gait_phase_metrics_v2(res, fs=100)
-
-print("左脚：")
-print(metrics["left"])
-
-print("\n右脚：")
-print(metrics["right"])
-
-summary = summarize_gait_metrics(metrics)
-print("\n平均值：")
-print(summary)
-
-left = res['left']
-right = res['right']
-
-metrics = compute_gait_params_from_events(left, right)
-
-
-
-# 1) 读取数据（你原来这一段不变）
-arr1, arr2, arr3 = load_calibrated_filtered_arrays(
-    window_size=5,
-    columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
-    aliases=["S1", "R6", "L6"]
-)
+#
+# metrics = compute_gait_phase_metrics_v2(res, fs=100)
+#
+# print("左脚：")
+# print(metrics["left"])
+#
+# print("\n右脚：")
+# print(metrics["right"])
+#
+# summary = summarize_gait_metrics(metrics)
+# print("\n平均值：")
+# print(summary)
+#
+# left = res['left']
+# right = res['right']
+#
+# metrics = compute_gait_params_from_events(left, right)
+#
+#
+#
+# # 1) 读取数据（你原来这一段不变）
+# arr1, arr2, arr3 = load_calibrated_filtered_arrays(
+#     window_size=5,
+#     columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
+#     aliases=["S1", "R6", "L6"]
+# )
 #
 # # 2) 用加速度阈值检测步态事件（左脚=arr3，右脚=arr2）
 # res_acc = gait_events_from_accnorm_k_intersections(
@@ -1000,113 +1000,113 @@ arr1, arr2, arr3 = load_calibrated_filtered_arrays(
 # print("单步时间左(均值):", metrics["单步时间左_秒均值"])
 # print("跨步时间右(均值):", metrics["跨步时间右_秒均值"])
 # print("双支撑占比(均值):", metrics["双支撑_占比均值"])
-
-import numpy as np
-import matplotlib.pyplot as plt
+#
 # import numpy as np
 # import matplotlib.pyplot as plt
+# # import numpy as np
+# # import matplotlib.pyplot as plt
+# #
 #
-
-def plot_gait_events_result(
-    left: dict,
-    right: dict,
-    fs: float,
-    *,
-    left_sig: np.ndarray | None = None,
-    right_sig: np.ndarray | None = None,
-    title: str = "Gait event detection (TO/HS)",
-    show_cycles: bool = True,
-    show_grid: bool = True,
-    figsize=(14, 6),
-    thr_line=1.05,
-    include_start_partial: bool = True,   # 新增：是否把前面 TO->HS 也画进阴影
-):
-    """
-    绘制步态检测结果（左右脚各一条信号 + HS/TO 标记 + 可选周期阴影）
-
-    参数:
-      left/right: 检测输出字典，至少需要:
-        - side['HS_idx'], side['TO_idx']
-        - 可选 side['sig'] (主信号)
-      fs: 采样率
-      left_sig/right_sig: 若 left/right 中没有 'sig'，可手动传入
-      show_cycles: 是否用阴影标示周期
-      include_start_partial: 是否把前面 TO->HS 的起步半周期也标出来
-    """
-    def _get_sig(side: dict, fallback):
-        if "sig" in side and side["sig"] is not None:
-            return np.asarray(side["sig"], dtype=float)
-        if fallback is None:
-            raise ValueError("No signal found. Provide side['sig'] or pass left_sig/right_sig.")
-        return np.asarray(fallback, dtype=float)
-
-    def _plot_one_axis(ax, sig, HS, TO, ylabel):
-        ax.plot(t, sig, linewidth=1.0)
-        if thr_line is not None:
-            ax.axhline(thr_line, linewidth=1.5)
-
-        if HS.size > 0:
-            ax.scatter(t[HS], sig[HS], marker="v", s=40, label="HS (heel strike)")
-        if TO.size > 0:
-            ax.scatter(t[TO], sig[TO], marker="^", s=40, label="TO (toe off)")
-
-        ax.set_ylabel(ylabel)
-        ax.legend(loc="upper right")
-        if show_grid:
-            ax.grid(True, alpha=0.3)
-
-        if show_cycles:
-            # 1) 先画起步半周期：TO[0] -> HS[0]
-            if include_start_partial and TO.size > 0 and HS.size > 0:
-                if TO[0] < HS[0]:
-                    ax.axvspan(t[TO[0]], t[HS[0]], alpha=0.08)
-
-            # 2) 再画完整周期：HS -> HS
-            if HS.size >= 2:
-                for i in range(HS.size - 1):
-                    a, b = HS[i], HS[i + 1]
-                    ax.axvspan(t[a], t[b], alpha=0.08)
-
-    sigL = _get_sig(left, left_sig)
-    sigR = _get_sig(right, right_sig)
-
-    n = min(len(sigL), len(sigR))
-    sigL = sigL[:n]
-    sigR = sigR[:n]
-
-    global t
-    t = np.arange(n) / float(fs)
-
-    HS_L = np.asarray(left.get("HS_idx", []), dtype=int)
-    TO_L = np.asarray(left.get("TO_idx", []), dtype=int)
-    HS_R = np.asarray(right.get("HS_idx", []), dtype=int)
-    TO_R = np.asarray(right.get("TO_idx", []), dtype=int)
-
-    # 安全裁剪
-    HS_L = HS_L[(HS_L >= 0) & (HS_L < n)]
-    TO_L = TO_L[(TO_L >= 0) & (TO_L < n)]
-    HS_R = HS_R[(HS_R >= 0) & (HS_R < n)]
-    TO_R = TO_R[(TO_R >= 0) & (TO_R < n)]
-
-    fig, ax = plt.subplots(2, 1, figsize=figsize, sharex=True)
-
-    _plot_one_axis(ax[0], sigL, HS_L, TO_L, "Left signal")
-    _plot_one_axis(ax[1], sigR, HS_R, TO_R, "Right signal")
-
-    ax[1].set_xlabel("Time (s)")
-    fig.suptitle(title)
-    plt.tight_layout()
-    return fig, ax
-
-fig, ax = plot_gait_events_result(
-    left=res["left"],
-    right=res["right"],
-    fs=100,
-    title="ACC-threshold gait events (TO/HS)",
-    show_cycles=True,thr_line=None
-)
-plt.show()
-
+# def plot_gait_events_result(
+#     left: dict,
+#     right: dict,
+#     fs: float,
+#     *,
+#     left_sig: np.ndarray | None = None,
+#     right_sig: np.ndarray | None = None,
+#     title: str = "Gait event detection (TO/HS)",
+#     show_cycles: bool = True,
+#     show_grid: bool = True,
+#     figsize=(14, 6),
+#     thr_line=1.05,
+#     include_start_partial: bool = True,   # 新增：是否把前面 TO->HS 也画进阴影
+# ):
+#     """
+#     绘制步态检测结果（左右脚各一条信号 + HS/TO 标记 + 可选周期阴影）
+#
+#     参数:
+#       left/right: 检测输出字典，至少需要:
+#         - side['HS_idx'], side['TO_idx']
+#         - 可选 side['sig'] (主信号)
+#       fs: 采样率
+#       left_sig/right_sig: 若 left/right 中没有 'sig'，可手动传入
+#       show_cycles: 是否用阴影标示周期
+#       include_start_partial: 是否把前面 TO->HS 的起步半周期也标出来
+#     """
+#     def _get_sig(side: dict, fallback):
+#         if "sig" in side and side["sig"] is not None:
+#             return np.asarray(side["sig"], dtype=float)
+#         if fallback is None:
+#             raise ValueError("No signal found. Provide side['sig'] or pass left_sig/right_sig.")
+#         return np.asarray(fallback, dtype=float)
+#
+#     def _plot_one_axis(ax, sig, HS, TO, ylabel):
+#         ax.plot(t, sig, linewidth=1.0)
+#         if thr_line is not None:
+#             ax.axhline(thr_line, linewidth=1.5)
+#
+#         if HS.size > 0:
+#             ax.scatter(t[HS], sig[HS], marker="v", s=40, label="HS (heel strike)")
+#         if TO.size > 0:
+#             ax.scatter(t[TO], sig[TO], marker="^", s=40, label="TO (toe off)")
+#
+#         ax.set_ylabel(ylabel)
+#         ax.legend(loc="upper right")
+#         if show_grid:
+#             ax.grid(True, alpha=0.3)
+#
+#         if show_cycles:
+#             # 1) 先画起步半周期：TO[0] -> HS[0]
+#             if include_start_partial and TO.size > 0 and HS.size > 0:
+#                 if TO[0] < HS[0]:
+#                     ax.axvspan(t[TO[0]], t[HS[0]], alpha=0.08)
+#
+#             # 2) 再画完整周期：HS -> HS
+#             if HS.size >= 2:
+#                 for i in range(HS.size - 1):
+#                     a, b = HS[i], HS[i + 1]
+#                     ax.axvspan(t[a], t[b], alpha=0.08)
+#
+#     sigL = _get_sig(left, left_sig)
+#     sigR = _get_sig(right, right_sig)
+#
+#     n = min(len(sigL), len(sigR))
+#     sigL = sigL[:n]
+#     sigR = sigR[:n]
+#
+#     global t
+#     t = np.arange(n) / float(fs)
+#
+#     HS_L = np.asarray(left.get("HS_idx", []), dtype=int)
+#     TO_L = np.asarray(left.get("TO_idx", []), dtype=int)
+#     HS_R = np.asarray(right.get("HS_idx", []), dtype=int)
+#     TO_R = np.asarray(right.get("TO_idx", []), dtype=int)
+#
+#     # 安全裁剪
+#     HS_L = HS_L[(HS_L >= 0) & (HS_L < n)]
+#     TO_L = TO_L[(TO_L >= 0) & (TO_L < n)]
+#     HS_R = HS_R[(HS_R >= 0) & (HS_R < n)]
+#     TO_R = TO_R[(TO_R >= 0) & (TO_R < n)]
+#
+#     fig, ax = plt.subplots(2, 1, figsize=figsize, sharex=True)
+#
+#     _plot_one_axis(ax[0], sigL, HS_L, TO_L, "Left signal")
+#     _plot_one_axis(ax[1], sigR, HS_R, TO_R, "Right signal")
+#
+#     ax[1].set_xlabel("Time (s)")
+#     fig.suptitle(title)
+#     plt.tight_layout()
+#     return fig, ax
+# =====================绘制检测曲线图=============
+# fig, ax = plot_gait_events_result(
+#     left=res["left"],
+#     right=res["right"],
+#     fs=100,
+#     title="ACC-threshold gait events (TO/HS)",
+#     show_cycles=True,thr_line=None
+# )
+# plt.show()
+# ===============================================
 #
 # import numpy as np
 # import matplotlib.pyplot as plt
