@@ -1,7 +1,5 @@
-import os
-import pandas as pd
-import numpy as np
 import json
+import os
 import warnings
 import matplotlib
 from matplotlib import pyplot as plt
@@ -155,41 +153,147 @@ def Load_rawdata_csv(root_dir, columns):
     result = tuple(arrays.get(alias) for alias in alias_list)
     return result
 
-def load_calib_params(root_dir):
+# def load_calib_params(root_dir):
+#     """
+#     读取陀螺仪和磁力计的校准参数
+#
+#     参数:
+#         root_dir (str): 存放 JSON 文件的目录
+#
+#     返回:
+#         gyro_biases (dict): {sensor_name: np.array([bx,by,bz])}
+#         mag_params (dict): {sensor_name: {"bias": np.array([bx,by,bz]), "scale": np.array(3x3)}}
+#     """
+#     gyro_biases = {}
+#     mag_biases = {}
+#     mag_scales = {}
+#
+#     for file in os.listdir(root_dir):
+#         if not file.endswith(".json"):
+#             continue
+#         file_path = os.path.join(root_dir, file)
+#
+#         with open(file_path, "r") as f:
+#             data = json.load(f)
+#
+#         # 陀螺仪零偏
+#         if "gyro_bias" in file:
+#             name = file.split("_")[0]  # 比如 C1, D7, D8, F6
+#             gyro_biases[name] = np.array(data["bias"], dtype=float)
+#
+#         # 磁力计椭球拟合
+#         elif "mag_calib_params" in file:
+#             name = file.split("_")[0]
+#             mag_biases[name] = np.array(data["bias"], dtype=float)
+#             mag_scales[name] = np.array(data["A"], dtype=float)
+#
+#     return gyro_biases, mag_biases, mag_scales
+import os
+import json
+import numpy as np
+from typing import Dict, Tuple, Optional
+
+
+def load_calib_params(root_dir: str,
+                     verbose: bool = True
+                     ) -> Tuple[Dict[str, np.ndarray],
+                                Dict[str, np.ndarray],
+                                Dict[str, np.ndarray]]:
     """
-    读取陀螺仪和磁力计的校准参数
+    读取陀螺仪零偏与六面加速度计 bias/scale 校准参数（不含磁力计）。
+
+    JSON 文件命名格式（与 load_sensor_bias_from_json 一致）：
+        <alias>_gyro_bias.json
+        <alias>_acc_6face.json
+
+    字段兼容（与 load_sensor_bias_from_json 一致）：
+        gyro_bias.json:  {"bias": [bx, by, bz]}
+        acc_6face.json:  {"bias_g": [bx,by,bz], "scale_g": [sx,sy,sz]}
+                         或 {"bias": [bx,by,bz], "scale": [sx,sy,sz]}
 
     参数:
-        root_dir (str): 存放 JSON 文件的目录
+        root_dir (str): JSON 文件所在目录
+        verbose (bool): 是否打印加载日志
 
     返回:
-        gyro_biases (dict): {sensor_name: np.array([bx,by,bz])}
-        mag_params (dict): {sensor_name: {"bias": np.array([bx,by,bz]), "scale": np.array(3x3)}}
+        gyro_biases (dict): {alias: np.array([bx,by,bz], float)}
+        acc_biases  (dict): {alias: np.array([bx,by,bz], float)}   # 单位 g
+        acc_scales  (dict): {alias: np.array([sx,sy,sz], float)}   # 无量纲 scale (g-per-g)
     """
-    gyro_biases = {}
-    mag_biases = {}
-    mag_scales = {}
+    gyro_biases: Dict[str, np.ndarray] = {}
+    acc_biases: Dict[str, np.ndarray] = {}
+    acc_scales: Dict[str, np.ndarray] = {}
 
-    for file in os.listdir(root_dir):
-        if not file.endswith(".json"):
+    if root_dir is None:
+        root_dir = "./calib_json"
+
+    if not os.path.isdir(root_dir):
+        if verbose:
+            print(f"[CALIB-LOAD] 目录不存在：{root_dir}")
+        return gyro_biases, acc_biases, acc_scales
+
+    aliases_loaded = set()
+
+    for fname in os.listdir(root_dir):
+        fpath = os.path.join(root_dir, fname)
+        if (not os.path.isfile(fpath)) or (not fname.endswith(".json")):
             continue
-        file_path = os.path.join(root_dir, file)
 
-        with open(file_path, "r") as f:
-            data = json.load(f)
+        # ---------- 1) 陀螺仪零偏 ----------
+        if fname.endswith("_gyro_bias.json"):
+            alias = fname[:-len("_gyro_bias.json")]
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
 
-        # 陀螺仪零偏
-        if "gyro_bias" in file:
-            name = file.split("_")[0]  # 比如 C1, D7, D8, F6
-            gyro_biases[name] = np.array(data["bias"], dtype=float)
+                bias = data.get("bias", None)
+                if isinstance(bias, (list, tuple)) and len(bias) == 3:
+                    gyro_biases[alias] = np.array([float(x) for x in bias], dtype=float)
+                    aliases_loaded.add(alias)
+                    if verbose:
+                        print(f"[CALIB-LOAD] 读取陀螺零偏：{alias} ← {fpath}")
+                else:
+                    if verbose:
+                        print(f"[CALIB-LOAD] 文件格式异常（gyro bias not length 3）：{fpath}")
 
-        # 磁力计椭球拟合
-        elif "mag_calib_params" in file:
-            name = file.split("_")[0]
-            mag_biases[name] = np.array(data["bias"], dtype=float)
-            mag_scales[name] = np.array(data["A"], dtype=float)
+            except Exception as e:
+                if verbose:
+                    print(f"[CALIB-LOAD] 读取陀螺 JSON 出错：{fpath}，错误：{e}")
 
-    return gyro_biases, mag_biases, mag_scales
+        # ---------- 2) 六面加速度计 bias/scale ----------
+        elif fname.endswith("_acc_6face.json"):
+            alias = fname[:-len("_acc_6face.json")]
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+
+                # 兼容字段名：bias_g/scale_g 或 bias/scale
+                bias_g = data.get("bias_g", data.get("bias", None))
+                scale_g = data.get("scale_g", data.get("scale", None))
+
+                ok = (
+                    isinstance(bias_g, (list, tuple)) and len(bias_g) == 3 and
+                    isinstance(scale_g, (list, tuple)) and len(scale_g) == 3
+                )
+                if ok:
+                    acc_biases[alias] = np.array([float(x) for x in bias_g], dtype=float)
+                    acc_scales[alias] = np.array([float(x) for x in scale_g], dtype=float)
+                    aliases_loaded.add(alias)
+                    if verbose:
+                        print(f"[CALIB-LOAD] 读取六面加速度校准：{alias} ← {fpath}")
+                else:
+                    if verbose:
+                        print(f"[CALIB-LOAD] 文件格式异常（acc_6face bias/scale not length 3）：{fpath}")
+
+            except Exception as e:
+                if verbose:
+                    print(f"[CALIB-LOAD] 读取 acc_6face JSON 出错：{fpath}，错误：{e}")
+
+    if verbose:
+        print(f"[CALIB-LOAD] 校准参数加载完成：{len(aliases_loaded)} 个节点；目录: {root_dir}")
+        print(f"[CALIB-LOAD] gyro={len(gyro_biases)}, acc_bias_g={len(acc_biases)}, acc_scale_g={len(acc_scales)}")
+
+    return gyro_biases, acc_biases, acc_scales
 
 def _infer_sensor_name_from_filename(filename: str):
     """
@@ -205,6 +309,10 @@ def _infer_sensor_name_from_filename(filename: str):
         return stem.split("_")[-1]   #  取最后一个下划线后的部分
     return stem
 
+
+import os
+import pandas as pd
+import numpy as np
 
 def load_calibrated_filtered_arrays(window_size: int = 5,
                                     columns: list = None,aliases=None,):
@@ -222,9 +330,10 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
     # third_level_dir = os.path.dirname(os.path.dirname(os.path.dirname(cur_dir)))
     second_level_dir = os.path.dirname(os.path.dirname(cur_dir))
 
-    # data_root = os.path.join(project_root,"python", "Data","11-18-2")
+    data_root = os.path.join(second_level_dir,"Data","data", "5.25——8")
+    # D:\exercise\Sunny_Event\Data\data\2
 
-    data_root = config.originalDir
+    # data_root = config.originalDir
     # data_root = fix_path(config.originalDir)
     # data_root = "C:\翔宇医疗文件\new_gitee\WinFormsAppNET8\bin\Debug\net8.0-windows\data"
     # --- 数据和标定目录 ---
@@ -342,16 +451,41 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
         for alias, arr in raw_arrays.items()
         if arr is not None
     }
-
-    # === 读取标定参数（兼容旧接口） ===
+    # === 读取标定参数（兼容旧接口/新接口） ===
     calib = load_calib_params(calib_root)
-    # 允许旧版本只返回3项：gyro_biases, mag_biases, mag_scales
-    if isinstance(calib, (list, tuple)) and len(calib) == 3:
-        gyro_biases, mag_biases, mag_scales = calib
-        acc_biases = {}  # 没有acc标定就走在线估计
-    else:
-        # 新版返回4项：gyro_biases, mag_biases, mag_scales, acc_biases
+
+    gyro_biases = {}
+    acc_biases = {}
+    acc_scales = {}
+    mag_biases = {}
+    mag_scales = {}
+
+    if not (isinstance(calib, (list, tuple)) and len(calib) in (3, 4)):
+        raise ValueError(
+            f"load_calib_params 返回格式异常：type={type(calib)}, len={getattr(calib, '__len__', lambda: 'NA')()}")
+
+    if len(calib) == 4:
+        # 你历史里的“4项版本”（如果还存在）：gyro, mag_bias, mag_scale, acc_bias
         gyro_biases, mag_biases, mag_scales, acc_biases = calib
+        acc_scales = {}
+    else:
+        # len == 3：可能是旧版(gyro, mag_bias, mag_scale) 或 新版(gyro, acc_bias, acc_scale)
+        a, b, c = calib
+
+        # 用第三项的“值形状”判断是 3x3（磁力计矩阵）还是 3（加速度scale向量）
+        is_mag_style = False
+        if isinstance(c, dict) and len(c) > 0:
+            v = np.asarray(next(iter(c.values())))
+            is_mag_style = (v.ndim == 2 and v.shape == (3, 3))
+
+        if is_mag_style:
+            # 旧版：gyro + mag
+            gyro_biases, mag_biases, mag_scales = a, b, c
+            acc_biases, acc_scales = {}, {}
+        else:
+            # 新版：gyro + acc
+            gyro_biases, acc_biases, acc_scales = a, b, c
+            mag_biases, mag_scales = {}, {}
 
     calibrated_data = {}
 
@@ -359,16 +493,16 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
     col_idx = {c: i for i, c in enumerate(columns)}
     gyr_cols = ["Gyr_x", "Gyr_y", "Gyr_z"]
     acc_cols = ["Acc_x", "Acc_y", "Acc_z"]
-    mag_cols = ["Geo_x", "Geo_y", "Geo_z"] if all(c in col_idx for c in ["Geo_x", "Geo_y", "Geo_z"]) else ["Mag_x",
-                                                                                                           "Mag_y",
-                                                                                                           "Mag_z"]
+
+    # 只有当数据里确实存在磁力计三列时，才认为有 mag
+    has_geo = all(c in col_idx for c in ["Geo_x", "Geo_y", "Geo_z"])
+    has_mag = all(c in col_idx for c in ["Mag_x", "Mag_y", "Mag_z"])
+    mag_cols = ["Geo_x", "Geo_y", "Geo_z"] if has_geo else (["Mag_x", "Mag_y", "Mag_z"] if has_mag else None)
 
     # 加速度单位与重力常数（按你的数据改：'g' 或 'm/s^2'）
-    ACC_UNIT = config.ACC_UNIT
-    G_CONST = config.G_CONST
-
-    # 在线零偏估计的静止窗口（如果缺离线标定）
-    # DEFAULT_STATIC_SLICE = slice(0, 1500)
+    ACC_UNIT = "g"
+    G_CONST = 9.8
+    KEEP_G = 1.0 if ACC_UNIT.lower().startswith("g") else G_CONST
 
     # === 校准 + 滤波（对七个节点统一处理）===
     for sensor_name, data in raw_data_dict.items():
@@ -377,81 +511,43 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
         data = data.astype(float, copy=False)
 
         # 1) Gyro 零偏
-        if all(c in col_idx for c in gyr_cols):
-            if sensor_name in gyro_biases:
-                gidx = [col_idx[c] for c in gyr_cols]
-                bias = np.asarray(gyro_biases[sensor_name], float).reshape(1, 3)
-                data[:, gidx] -= bias
-            else:
-                None
-                # print(f"[warn] gyro bias 缺失: {sensor_name}")
+        if data.ndim == 2 and all(c in col_idx for c in gyr_cols) and (sensor_name in gyro_biases):
+            gidx = [col_idx[c] for c in gyr_cols]
+            bias = np.asarray(gyro_biases[sensor_name], float).reshape(1, 3)
+            data[:, gidx] -= bias
 
-        else:
-            None
-            # print(f"[warn] 列缺失：{gyr_cols}（跳过陀螺仪校准）")
-
-        # # 2) Acc 零偏（Z轴保留重力）
-        # if all(c in col_idx for c in acc_cols):
-        #     aidx = [col_idx[c] for c in acc_cols]
-        #     if sensor_name in acc_biases:
-        #         bias = np.asarray(acc_biases[sensor_name], float).reshape(1, 3)
-        #         # X/Y 直接减零偏
-        #         data[:, aidx[0]] -= bias[:, 0]
-        #         data[:, aidx[1]] -= bias[:, 1]
-        #         # Z仅减零偏，保留1g或9.80665
-        #         z_zero = bias[0, 2] - (1.0 if ACC_UNIT.lower().startswith("g") else G_CONST)
-        #         data[:, aidx[2]] -= z_zero
-        #     else:
-        #         # 在线估计静止均值
-        #         # static_slice = DEFAULT_STATIC_SLICE
-        #         static_slice = 0
-        #         acc_mean = np.nanmean(data[static_slice][:, aidx], axis=0)
-        #         data[:, aidx[0]] -= acc_mean[0]
-        #         data[:, aidx[1]] -= acc_mean[1]
-        #         z_zero = acc_mean[2] - (1.0 if ACC_UNIT.lower().startswith("g") else G_CONST)
-        #         data[:, aidx[2]] -= z_zero
-        #         print(f"[warn] acc bias 缺失: {sensor_name}，已用静止片段估计零偏")
-        # else:
-        #     print(f"[warn] 列缺失：{acc_cols}（跳过加速度计校准）")
-
-        # 2) Acc 零偏（Z轴保留重力；无离线标定就跳过）
+        # 2) Acc 六面校准：bias + scale（Z轴保留重力）
         if data.ndim == 2 and all(c in col_idx for c in acc_cols):
             aidx = [col_idx[c] for c in acc_cols]
+
+            # 2.1 bias（存在才用）
             if sensor_name in acc_biases:
                 bias = np.asarray(acc_biases[sensor_name], float).reshape(1, 3)
-                # X/Y 直接减零偏
+                # X/Y：直接减零偏
                 data[:, aidx[0]] -= bias[:, 0]
                 data[:, aidx[1]] -= bias[:, 1]
-                # Z 仅减零偏，保留 1g 或 9.80665
-                z_zero = bias[0, 2] - (1.0 if ACC_UNIT.lower().startswith("g") else G_CONST)
+                # Z：减“零偏部分”，保留重力项（1g 或 9.80665）
+                z_zero = bias[0, 2] - KEEP_G
                 data[:, aidx[2]] -= z_zero
-            else:
-                None
-                # 现场佩戴：不要在线估零偏，直接跳过
-                # print(f"[warn] acc bias 缺失: {sensor_name}（现场佩戴，已跳过加速度计校准）")
-        else:
-            if data.ndim != 2:
-                None
-                # print(f"[warn] 数据维度为 {data.ndim}，非2D，跳过 {sensor_name} 加速度校准")
-            else:
-                None
-                # print(f"[warn] 列缺失：{acc_cols}，跳过 {sensor_name} 加速度校准")
 
-        # 3) Mag 软/硬铁
-        if all(c in col_idx for c in mag_cols):
+            # 2.2 scale（存在才用；六面标定通常给每轴缩放）
+            if sensor_name in acc_scales:
+                scale = np.asarray(acc_scales[sensor_name], float).reshape(1, 3)
+                # 若你的 scale 定义是“乘法因子”，用 *=
+                data[:, aidx[0]] *= scale[:, 0]
+                data[:, aidx[1]] *= scale[:, 1]
+                data[:, aidx[2]] *= scale[:, 2]
+                # 如果你确认 scale 是“除法因子”（很多标定是 raw/scale），把上面三行改成 /=
+
+        # 3) Mag 软/硬铁（现在默认可选：只有列存在且参数齐才做）
+        if (mag_cols is not None) and all(c in col_idx for c in mag_cols):
             if sensor_name in mag_biases and sensor_name in mag_scales:
                 midx = [col_idx[c] for c in mag_cols]
                 m_raw = data[:, midx]
                 m_corr = m_raw - np.asarray(mag_biases[sensor_name], float).reshape(1, 3)
                 A = np.asarray(mag_scales[sensor_name], float)  # 3x3
                 data[:, midx] = (A @ m_corr.T).T
-            else:
-                None
-                # print(f"[warn] mag calib 缺失: {sensor_name}")
-
-        else:
-            None
-            # print(f"[warn] 列缺失：{mag_cols}（跳过磁力计校准）")
+            # else: 缺参数就跳过（不报错）
 
         # 4) 平滑滤波
         data = _moving_average(data, window_size)
@@ -505,11 +601,31 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
     #   full_body : (H, T1, T12, L1, L2, L3, R1, R2, R3, S1, L4, L5, L6, R4, R5, R6)
     return tuple(result)
 
-# a = load_calibrated_filtered_arrays()
-# print(a)
-# D:\sunnyou_event\gitee_project\全身关节项目调试工具\bin\Debug\data
+
+
 #
-# H, T1, T12, L1, L2, L3, R1, R2, R3, S1, L4, L5, L6, R4, R5, R6 = load_calibrated_filtered_arrays()
+# cur_dir = os.path.dirname(os.path.abspath(__file__))   # 当前 data_read.py 所在目录
+# project_root = os.path.dirname(cur_dir)                # 上一级目录，即 <项目根>
+
+# raw_root   = os.path.join(project_root, "Data", "stand")
+# calib_root = os.path.join(project_root, "Data", "calibrate_data", "calib_json")
+# second_level_dir = os.path.dirname(os.path.dirname(cur_dir))
+# # third_level_dir = os.path.dirname(os.path.dirname(os.path.dirname(cur_dir)))
+
+# data_root = os.path.join(second_level_dir, "data" )
+
+# print(cur_dir)
+# print(project_root)
+# print(raw_root)
+# print(second_level_dir)
+# # print(third_level_dir)
+# print(data_root)
+
+# D:\sunnyou_event\gitee_project\全身关节项目调试工具\bin\Debug\data
+# #
+# arr_S1, arr_L4, arr_L5, arr_L6, arr_R4, arr_R5, arr_R6 = load_calibrated_filtered_arrays()
+# #
+# #
 # # arr_S1, arr_R6, arr_L4, arr_L5, arr_R5, arr_L6, arr_R4 = Load_rawdata_csv()
 # # print(arr_R6)
 # #
@@ -520,8 +636,36 @@ def load_calibrated_filtered_arrays(window_size: int = 5,
 #     "Gyr_x", "Gyr_y", "Gyr_z",
 #     "Geo_x", "Geo_y", "Geo_z"
 # ]
+#
 # for i in range(9):
-#     axes[i].plot(R6[:, i], label=labels[i])
+#     axes[i].plot(arr_L6[:, i], label=labels[i])
+#     axes[i].legend(loc="upper right")
+#     axes[i].grid(True)
+# fig.suptitle("Right", fontsize=16)
+# plt.tight_layout()
+# plt.show()
+# a = load_calibrated_filtered_arrays()
+# print(a)
+# D:\sunnyou_event\gitee_project\全身关节项目调试工具\bin\Debug\data
+
+# H, T1, T12, L1, L2, L3, R1, R2, R3, S1, L4, L5, L6, R4, R5, R6 = load_calibrated_filtered_arrays()
+# arr_S1, arr_R6, arr_L4, arr_L5, arr_R5, arr_L6, arr_R4 = Load_rawdata_csv()
+# # print(arr_R6)
+# import matplotlib.pyplot as plt
+# arr1, arr2, arr3 = load_calibrated_filtered_arrays(
+#         window_size=5,
+#         columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
+#         aliases=["S1", "R6", "L6"]
+#     )
+# fig, axes = plt.subplots(nrows=9, ncols=1, sharex=True, figsize=(10, 12))
+#
+# labels = [
+#     "Acc_x", "Acc_y", "Acc_z",
+#     "Gyr_x", "Gyr_y", "Gyr_z",
+#     "Geo_x", "Geo_y", "Geo_z"
+# ]
+# for i in range(9):
+#     axes[i].plot(arr1[:, i], label=labels[i])
 #     axes[i].legend(loc="upper right")
 #     axes[i].grid(True)
 # fig.suptitle("Right", fontsize=16)
