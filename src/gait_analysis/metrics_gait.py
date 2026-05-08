@@ -1,5 +1,6 @@
 import time
 
+from showUI.showUi import show_gait_ui
 from src.gait_analysis.distance_metrice import run_dual_detector_spatial_average_pipeline
 from src.gait_analysis.event_detection import gait_to_hs_from_filtered_gyro_x
 from src.gait_analysis.gait_phase import compute_gait_metrics_json
@@ -169,4 +170,6 @@ gait_result = build_gait_analysis_result(
     session_duration=0.0
 )
 # print(gait_result)
-print(gait_result.to_json())
+# print(gait_result.to_json())
+
+show_gait_ui(gait_result.to_json())

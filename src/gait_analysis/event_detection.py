@@ -928,14 +928,13 @@ def gait_events_from_accnorm_k_intersections(
     return {"left": _detect_one(left_acc_xyz), "right": _detect_one(right_acc_xyz)}
 
 #
-arr1, arr2, arr3 = load_calibrated_filtered_arrays(
+arr_S1, arr_L4, arr_L5, arr_L6, arr_R4, arr_R5, arr_R6 = load_calibrated_filtered_arrays(
         window_size=5,
         columns=["Acc_x","Acc_y","Acc_z","Gyr_x","Gyr_y","Gyr_z","Geo_x","Geo_y","Geo_z"],
-        aliases=["S1", "R6", "L6"]
-    )
+        aliases=["S1", "L4", "L5", "L6", "R4", "R5", "R6"])
 res = gait_to_hs_from_filtered_gyro_x(
-    left_gyr_x   = arr3[:, 3],   # 左脚 Gyr_x
-    right_gyr_x  = arr2[:, 3],   # 右脚 Gyr_x
+    left_gyr_x   = arr_L6[:, 3],   # 左脚 Gyr_x
+    right_gyr_x  = arr_R6[:, 3],   # 右脚 Gyr_x
     fs=100,
     input_unit='deg',
     return_debug=True
